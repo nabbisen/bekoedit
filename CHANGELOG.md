@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 - Updated rustls-webpki from 0.103.15 to 0.103.16 for RUSTSEC-2026-0382.
+- Updated pulldown-cmark from 0.13.4 to 0.13.6 for RUSTSEC-2026-0414 and
+  RUSTSEC-2026-0433.
+- Updated cookie from 0.18.1 to 0.18.3 for RUSTSEC-2026-0594.
+- Updated url from 2.5.8 to 2.5.9 for RUSTSEC-2026-0592.
 
 ## [0.18.1] - 2026-10-19
 
