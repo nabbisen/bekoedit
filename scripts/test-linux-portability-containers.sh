@@ -51,8 +51,13 @@ case "$1" in
     done
     export STUB_LDD_FILE="$STUB_FIXTURE_DIR/$image.ldd"
     [ -f "$STUB_LDD_FILE" ] || { echo "stub docker: no fixture for $image" >&2; exit 125; }
-    script="${script//\/work\/check-linux-portability.sh/$STUB_INSPECT}"
-    script="${script//\/work\/bekoedit/$STUB_BIN}"
+    # Placeholders first: a substituted path may itself contain /work/bekoedit
+    # (GitHub's runner checks out to /home/runner/work/bekoedit/bekoedit), and
+    # a second rewrite must never reach into it.
+    script="${script//\/work\/check-linux-portability.sh/@INSPECT@}"
+    script="${script//\/work\/bekoedit/@BIN@}"
+    script="${script//@INSPECT@/$STUB_INSPECT}"
+    script="${script//@BIN@/$STUB_BIN}"
     exec sh -c "$script"
     ;;
 esac
@@ -107,33 +112,48 @@ run_case() {
 }
 
 # --- the harness ------------------------------------------------------------
-run_case "Arch, all three libraries missing: the default run passes" 0 \
-  "=== arch: OK ===" "PORTABILITY CHECK FAILED" \
-  libxdo.so.3 libssl.so.3 libcrypto.so.3 -- -- --only arch
-run_case "Arch, all three missing: each is reported as permitted" 0 \
-  "expected missing (permitted): libcrypto.so.3" "UNRESOLVED" \
-  libxdo.so.3 libssl.so.3 libcrypto.so.3 -- -- --only arch
-run_case "Arch, only libxdo.so.3 missing: a stale expectation, naming both OpenSSL libraries" 1 \
-  "STALE EXPECTATION (library resolves): libssl.so.3" "=== arch: OK ===" \
-  libxdo.so.3 -- -- --only arch
-run_case "Arch, only libxdo.so.3 missing: libcrypto.so.3 is named too" 1 \
-  "STALE EXPECTATION (library resolves): libcrypto.so.3" "" \
-  libxdo.so.3 -- -- --only arch
-run_case "Arch, a fourth library missing: not permitted" 1 \
-  "UNRESOLVED (not permitted): libgtk-3.so.0" "" \
-  libxdo.so.3 libssl.so.3 libcrypto.so.3 libgtk-3.so.0 -- -- --only arch
-run_case "Fedora, nothing missing: passes with its empty row" 0 \
-  "=== fedora: OK ===" "" \
-  -- -- --only fedora
-run_case "Fedora, libssl.so.3 missing: not permitted, it still ships OpenSSL 3" 1 \
-  "UNRESOLVED (not permitted): libssl.so.3" "" \
-  -- libssl.so.3 -- --only fedora
-run_case "the Arch archive's check (--no-exemptions): passes with nothing missing" 0 \
-  "=== arch: OK ===" "" \
-  -- -- --only arch --no-exemptions
-run_case "the Arch archive's check: a missing libssl.so.3 is not exempted" 1 \
-  "UNRESOLVED (not permitted): libssl.so.3" "" \
-  libssl.so.3 -- -- --only arch --no-exemptions
+# The harness cases, run once from where this script lives and once from a copy
+# under a path shaped like GitHub's runner checkout (.../work/bekoedit/...), as
+# a path-rewriting test must be (task 069 follow-up).
+harness_cases() { # <label prefix>
+  local LABEL="$1"
+  run_case "${LABEL}Arch, all three libraries missing: the default run passes" 0 \
+    "=== arch: OK ===" "PORTABILITY CHECK FAILED" \
+    libxdo.so.3 libssl.so.3 libcrypto.so.3 -- -- --only arch
+  run_case "${LABEL}Arch, all three missing: each is reported as permitted" 0 \
+    "expected missing (permitted): libcrypto.so.3" "UNRESOLVED" \
+    libxdo.so.3 libssl.so.3 libcrypto.so.3 -- -- --only arch
+  run_case "${LABEL}Arch, only libxdo.so.3 missing: a stale expectation, naming both OpenSSL libraries" 1 \
+    "STALE EXPECTATION (library resolves): libssl.so.3" "=== arch: OK ===" \
+    libxdo.so.3 -- -- --only arch
+  run_case "${LABEL}Arch, only libxdo.so.3 missing: libcrypto.so.3 is named too" 1 \
+    "STALE EXPECTATION (library resolves): libcrypto.so.3" "" \
+    libxdo.so.3 -- -- --only arch
+  run_case "${LABEL}Arch, a fourth library missing: not permitted" 1 \
+    "UNRESOLVED (not permitted): libgtk-3.so.0" "" \
+    libxdo.so.3 libssl.so.3 libcrypto.so.3 libgtk-3.so.0 -- -- --only arch
+  run_case "${LABEL}Fedora, nothing missing: passes with its empty row" 0 \
+    "=== fedora: OK ===" "" \
+    -- -- --only fedora
+  run_case "${LABEL}Fedora, libssl.so.3 missing: not permitted, it still ships OpenSSL 3" 1 \
+    "UNRESOLVED (not permitted): libssl.so.3" "" \
+    -- libssl.so.3 -- --only fedora
+  run_case "${LABEL}the Arch archive's check (--no-exemptions): passes with nothing missing" 0 \
+    "=== arch: OK ===" "" \
+    -- -- --only arch --no-exemptions
+  run_case "${LABEL}the Arch archive's check: a missing libssl.so.3 is not exempted" 1 \
+    "UNRESOLVED (not permitted): libssl.so.3" "" \
+    libssl.so.3 -- -- --only arch --no-exemptions
+}
+
+harness_cases ""
+
+RUNNER_SHAPED="$WORK/work/bekoedit/scripts"
+mkdir -p "$RUNNER_SHAPED"
+cp "$HARNESS" "$INSPECT" "$SCRIPT_DIR/linux-portability-exemptions.tsv" "$RUNNER_SHAPED/"
+HARNESS="$RUNNER_SHAPED/check-linux-portability-containers.sh"
+INSPECT="$RUNNER_SHAPED/check-linux-portability.sh"
+harness_cases "[from a runner-shaped path] "
 
 # --- run-linux.sh -------------------------------------------------------------
 run_script() { # <name> <exit> <pattern> <anti> <missing...>
