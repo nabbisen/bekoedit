@@ -225,7 +225,7 @@ starts from it:
 |---|---|
 | 1 | §5.1: the tree check, both languages, the accessibility-only save; blocking |
 | 2 | §5.2: Orca's transcript, asserted and kept; feasibility first |
-| 3+ | §5.3: fixes, one task each |
+| 3+ | §5.3: fixes, one task each. **First: file rows expose no AT-SPI action** (found 2026-11-13 by slice 1's first real run), so voice control and switch access cannot open a file from the tree. Until it is fixed, slice 1 records it in its verdict and its Q4 covers edit and save only |
 
 §5.4 goes to the Flathub app-side RFC, not here.
 

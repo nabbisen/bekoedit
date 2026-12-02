@@ -426,6 +426,18 @@ Three consequences:
 **Slice 3 is reshaped accordingly:** pursue §5.1 upstream (Q2) and hold §5.2 in
 reserve. Either way, slice 2's Arch container is the acceptance test.
 
+**Update 2026-12-02: OpenSSL is the second migration.** Arch's `openssl`
+package moved to OpenSSL 4 (`libssl.so.4`), with `.so.3` left to a separate
+`openssl-3` package. The Ubuntu binary needs `libssl.so.3` and
+`libcrypto.so.3`, so the cross-distribution check went red on Arch, and Fedora
+44 passed. The link comes from upstream again: `dioxus-desktop` 0.7.9 takes
+`tungstenite` with `native-tls` unconditionally on non-Android targets, for its
+local edits WebSocket. Cargo features only add, so we cannot remove it. Task
+069 adds both libraries to Arch's expected gaps for the Ubuntu binary. The Arch
+archive builds against OpenSSL 4 (`openssl-sys` 0.9.116 builds against 4.1.1
+headers, checked) and keeps its no-exemption check. This is the same
+instrument doing its job: two distributions on opposite sides of a migration.
+
 ### Q2 — should §5.1 be raised with Dioxus? · **moot: it was already merged, 2026-08-10**
 
 The question is answered by the fact that the work was already done. The owner
