@@ -19,11 +19,12 @@
 #   loader gives up before any bekoedit code runs to report it. This
 #   script surfaces the problem before you hit that silence.
 #
-# There are two Linux archives (RFC-045 slice 3a), and a missing libxdo is
-# how a wrong one shows:
-#   - libxdo.so.3 missing: this is the default Linux archive, on a system
-#     that ships libxdo.so.4 (Arch and Arch-based distributions). Use the
-#     "-arch" archive instead.
+# There are two Linux archives (RFC-045 slice 3a), and a missing libxdo (or,
+# task 069, a missing OpenSSL 3: libssl.so.3 or libcrypto.so.3, which Arch
+# has replaced with OpenSSL 4) is how a wrong one shows:
+#   - libxdo.so.3 (or libssl.so.3 / libcrypto.so.3) missing: this is the
+#     default Linux archive, on a system that ships libxdo.so.4 and OpenSSL 4
+#     (Arch and Arch-based distributions). Use the "-arch" archive instead.
 #   - libxdo.so.4 missing: this is the "-arch" archive, on a system that
 #     ships libxdo.so.3 (Debian, Ubuntu, Fedora and most others). Use the
 #     default Linux archive instead.
@@ -77,6 +78,17 @@ if echo "$MISSING" | grep -q 'libxdo\.so\.3'; then
   echo "archive instead (bekoedit-<version>-x86_64-unknown-linux-gnu-arch.tar.gz),"
   echo "or build from source, which links against whatever libxdo your"
   echo "system has:"
+  echo "  cargo install bekoedit"
+  echo
+fi
+
+if echo "$MISSING" | grep -qE 'lib(ssl|crypto)\.so\.3'; then
+  echo "libssl.so.3 and libcrypto.so.3 are OpenSSL 3. Arch and Arch-based"
+  echo "distributions have moved to OpenSSL 4 (libssl.so.4), so on them this"
+  echo "default archive cannot find its OpenSSL. This is the same mismatch as"
+  echo "libxdo.so.3, not a missing package to patch around: use this release's"
+  echo "Arch archive instead (bekoedit-<version>-x86_64-unknown-linux-gnu-arch.tar.gz),"
+  echo "or build from source, which links against the OpenSSL your system has:"
   echo "  cargo install bekoedit"
   echo
 fi

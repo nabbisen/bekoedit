@@ -56,6 +56,9 @@ jobs:
       - name: AUR workflows and pinned host keys (RFC-045 slice 3b)
         shell: bash
         run: python3 scripts/test-aur-workflows.py
+      - name: Linux portability harness self-test (task 069)
+        shell: bash
+        run: bash scripts/test-linux-portability-containers.sh
       - name: Accessibility observer tests (RFC-050 slice 1)
         # The observer's logic on recorded trees, its step sequence against a
         # fake backend, and the level 3 workflow's structure. No display, no

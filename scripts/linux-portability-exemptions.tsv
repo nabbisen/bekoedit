@@ -1,2 +1,2 @@
-arch	libxdo.so.3
-fedora
+arch	libxdo.so.3 libssl.so.3 libcrypto.so.3
+fedora	

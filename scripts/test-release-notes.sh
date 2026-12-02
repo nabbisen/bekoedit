@@ -88,6 +88,7 @@ expect_note_text() { # <case-name> <dir>
   local out
   out=$(run "$2")
   if printf '%s' "$out" | grep -qF 'The default Linux archive does not start on Arch Linux' \
+    && printf '%s' "$out" | grep -qF 'ship newer `libxdo` and OpenSSL libraries (`libxdo.so.4`, `libssl.so.4`) than this archive needs.' \
     && printf '%s' "$out" | grep -qF 'use `bekoedit-1.2.3-x86_64-unknown-linux-gnu-arch.tar.gz` instead, or `cargo install bekoedit`.' \
     && ! printf '%s' "$out" | grep -qiF 'AUR' \
     && ! printf '%s' "$out" | grep -qF '<version>'; then
@@ -100,6 +101,9 @@ expect_note_text() { # <case-name> <dir>
 }
 
 d=$(fixture exempt yes)
+# Task 069: Arch's row holds three libraries; the note is printed the same.
+printf 'arch\tlibxdo.so.3 libssl.so.3 libcrypto.so.3\nfedora\t\n' >"$d/linux-portability-exemptions.tsv"
+
 expect_note_after_section_before_footer "Arch exemption active: the note is printed, after the section, before the footer" "$d"
 
 expect_note_text "Arch exemption active: the note names the Arch archive of this version, and no AUR" "$d"

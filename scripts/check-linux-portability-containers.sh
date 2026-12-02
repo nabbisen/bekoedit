@@ -24,10 +24,11 @@
 # a distribution's mirror being down is not a finding about bekoedit, and
 # must not be reported as one.
 #
-# libxdo.so.3's exemption is per-distribution, not universal: Fedora
-# ships it natively, Arch does not (confirmed by this harness's own first
-# real run -- see DISTRO_EXPECT_MISSING below). Only Arch carries
-# --expect-missing libxdo.so.3 today. Deleting it is RFC-045 slice 3's
+# The exemptions are per-distribution, not universal: Fedora ships
+# libxdo.so.3 and OpenSSL 3 natively, Arch does not (confirmed by this
+# harness's own first real run, and by task 069 for OpenSSL -- see
+# DISTRO_EXPECT_MISSING below). Only Arch carries --expect-missing today
+# (libxdo.so.3, libssl.so.3, libcrypto.so.3). Deleting it is RFC-045 slice 3's
 # job, once bundling or another fix makes it resolve there too -- the
 # run must fail the moment a distribution's entry no longer needs its
 # exemption, which is exactly the coupling that keeps this honest.
@@ -100,15 +101,19 @@ DISTRO_INSTALL=(
   "pacman -Syu --noconfirm --needed webkit2gtk-4.1 xdotool"
   "dnf install -y webkit2gtk4.1 xdotool"
 )
-# Per RFC-045 SS3: --expect-missing libxdo.so.3 both permits and requires
-# it be unresolved. NOT universal -- confirmed by the first real run of
-# this harness (CI run 32002864338): Arch's archlinux:base ships
-# libxdo.so.4 only (the confirmed-failing case), but Fedora ships
-# libxdo.so.3 natively, and exempting it there fails as a stale
-# expectation, correctly. So the exemption is Arch-only; leave a
-# distribution's entry empty (not "libxdo.so.3") if its container
-# already resolves it. Slice 3 deletes the Arch entry once bundling (or
-# another fix) makes it resolve there too.
+# Per RFC-045 SS3: --expect-missing NAME both permits and requires NAME to
+# be unresolved. NOT universal -- confirmed by the first real run of this
+# harness (CI run 32002864338): Arch's archlinux:base ships libxdo.so.4
+# only (the confirmed-failing case), but Fedora ships libxdo.so.3
+# natively, and exempting it there fails as a stale expectation,
+# correctly. Task 069: Arch has also moved to OpenSSL 4 (libssl.so.4,
+# libcrypto.so.4); libssl.so.3 and libcrypto.so.3 now come only from a
+# separate openssl-3 package, which this check must NOT install (that
+# would hide what an Arch user meets). So Arch's entry is a space-
+# separated list of the three libraries; Fedora still ships OpenSSL 3 and
+# its entry stays empty. Leave a distribution's entry empty if its
+# container already resolves everything. Slice 3 deletes the Arch entry
+# once bundling (or another fix) makes it resolve there too.
 #
 # Task 043: this same file is release-notes.py's single source of truth for
 # whether the release page carries a Linux known-issue note -- not a copy of
@@ -164,10 +169,13 @@ for i in "${!DISTRO_NAMES[@]}"; do
   container_script=/work/check-linux-portability.sh
   container_bin=/work/bekoedit
 
-  check_args="$container_bin"
-  if [ -n "$expect_missing" ]; then
-    check_args="--expect-missing $expect_missing $container_bin"
-  fi
+  # The row holds a space-separated list; the inspection script wants one
+  # --expect-missing per library (task 069: Arch's row now holds three).
+  check_args=""
+  for lib in $expect_missing; do
+    check_args="$check_args --expect-missing $lib"
+  done
+  check_args="$check_args $container_bin"
 
   # 97 is this script's own sentinel for "install failed inside the
   # container", distinct from the inspection script's 0/1, so the two

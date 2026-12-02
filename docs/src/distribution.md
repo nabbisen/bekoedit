@@ -66,9 +66,10 @@ even though bekoedit uses neither). On Debian/Ubuntu, install with
 `sudo apt install libwebkit2gtk-4.1-0` if it is not already present.
 
 **`libxdo.so.3` vs `.so.4` — a hard incompatibility, not a missing package.**
-Arch and Arch-family distributions ship `libxdo.so.4` only. A `.so.3`
-requirement is a SONAME/ABI break, and there is no supported way around it —
-installing the `xdotool` package will not help on a `.so.4`-only system, and
+Arch and Arch-family distributions ship `libxdo.so.4` only, and OpenSSL 4
+(`libssl.so.4`) in place of the OpenSSL 3 (`libssl.so.3`) this binary also
+needs. A `.so.3` requirement is a SONAME/ABI break, and there is no
+supported way around it — installing the `xdotool` package will not help on a `.so.4`-only system, and
 symlinking `.so.4` to `.so.3` is not something this project advises, since it
 defeats a versioning guarantee on a guess. On such distributions, the
 default Linux binary cannot run; use the Arch archive below, or build from
@@ -106,8 +107,9 @@ cannot open shared object file: No such file or directory
 
 **Check before you launch.** The archive ships `run-linux.sh` at its root,
 beside the binary. It checks every library the binary needs, reports any
-that don't resolve by name, and — for `libxdo.so.3` specifically — explains
-the `.so.4` incompatibility above and points at `cargo install bekoedit`:
+that don't resolve by name, and — for `libxdo.so.3` and the OpenSSL 3
+libraries specifically — explains the incompatibility above and points at the
+Arch archive and `cargo install bekoedit`:
 
 ```sh
 chmod +x run-linux.sh && ./run-linux.sh ./bekoedit

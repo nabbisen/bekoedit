@@ -11,7 +11,7 @@ whatever later happens to CHANGELOG.md. The section's own heading is left out
 links to CHANGELOG.md at the same tag for the full history.
 
 Task 043: while the Linux portability check's Arch entry still exempts
-libxdo.so.3 (scripts/linux-portability-exemptions.tsv -- the same data
+libxdo.so.3 and OpenSSL 3 (scripts/linux-portability-exemptions.tsv -- the same data
 scripts/check-linux-portability-containers.sh reads, not a copy of it), the
 page also carries a known-issue note after the CHANGELOG section and before
 the closing line. Emptying that row removes the note, with no other edit.
@@ -31,7 +31,8 @@ def known_issue_note(version: str) -> str:
     return (
         "### Known issue (Linux)\n"
         "The default Linux archive does not start on Arch Linux and Arch-based "
-        "distributions, which ship `libxdo.so.4` instead of `libxdo.so.3`. On "
+        "distributions, which ship newer `libxdo` and OpenSSL libraries "
+        "(`libxdo.so.4`, `libssl.so.4`) than this archive needs. On "
         f"those, use `bekoedit-{version}-x86_64-unknown-linux-gnu-arch.tar.gz` "
         "instead, or `cargo install bekoedit`."
     )
