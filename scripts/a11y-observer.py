@@ -150,6 +150,9 @@ def main():
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--profile", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
+    # `skip-save`: do everything except press Save. The run must then fail, on
+    # the app side, naming the unchanged bytes (RFC-050 slice 1, step B).
+    parser.add_argument("--self-test", choices=["skip-save"], default=None)
     args = parser.parse_args()
 
     observer = None
@@ -165,18 +168,26 @@ def main():
         if missing:
             raise T.Anomaly("read the expectations", "every required name is present", {"missing": missing})
         backend = AtspiBackend(Atspi, find_app(Atspi, args.pid))
-        observer = a11y_steps.Observer(backend, expected)
+        observer = a11y_steps.Observer(backend, expected, skip_save=args.self_test == "skip-save")
         observer.run()
-        report = {"verdict": "PASS", "steps_done": observer.steps_done, "tree": T.truncate(observer.last_tree)}
+        report = {
+            "verdict": "PASS",
+            "steps_done": observer.steps_done,
+            "observations": observer.observations,
+            "tree": T.truncate(observer.last_tree),
+        }
         return finish(args.profile, args.out, report, True)
     except T.Anomaly as anomaly:
         tree = observer.last_tree if observer else None
         done = observer.steps_done if observer else []
-        return finish(args.profile, args.out, T.abort_report(anomaly, tree, done), False)
+        seen = observer.observations if observer else []
+        return finish(args.profile, args.out, T.abort_report(anomaly, tree, done, seen), False)
     except Exception as error:  # the observer's own failure is an abort too, so the app does not wait out its deadline
         anomaly = T.Anomaly("observer", f"the observer runs ({type(error).__name__})", repr(error))
         tree = observer.last_tree if observer else None
-        return finish(args.profile, args.out, T.abort_report(anomaly, tree, observer.steps_done if observer else []), False)
+        done = observer.steps_done if observer else []
+        seen = observer.observations if observer else []
+        return finish(args.profile, args.out, T.abort_report(anomaly, tree, done, seen), False)
 
 
 if __name__ == "__main__":

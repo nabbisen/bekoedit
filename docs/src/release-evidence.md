@@ -95,13 +95,27 @@ Each property is checked at the cheapest level that can prove it.
 |-------|----------------|---------------|-----------------------|
 | 1 | every label key has text in English and Japanese | `cargo test`, every CI run | the test output |
 | 2 | the rendered markup gives each main control an accessible name and role, in both languages and every mode; the notices area is a live region | `cargo test` (headless, `dioxus-ssr`), every CI run | the test output, `app::a11y_markup` |
-| 3 | WebKit exposes that markup in the AT-SPI tree, the observer's actions work, and one file edited and saved through accessibility actions alone holds the expected bytes on disk | `.github/workflows/a11y-tree.yml` (Xvfb, X11, a private session bus), by hand until its push trigger is turned on | the run's artifact `a11y-tree-verdict`: `a11y-observer-report.json` |
+| 3 | WebKit exposes that markup in the AT-SPI tree, the observer's actions work, and one file edited and saved through accessibility actions alone holds the expected bytes on disk | `.github/workflows/a11y-tree.yml` (Xvfb, X11, a private session bus), by hand until its push trigger is turned on | the run's artifact `a11y-tree-verdict`: `a11y-observer-report.json` (the steps, the observations, a bounded tree dump) |
 
 Level 3 is never run on a developer machine. The observer
 (`scripts/a11y-observer.py`) acts only through AT-SPI actions and the
 EditableText interface, never by a click or a keystroke. The app, started with
 `--webview-release-checks ... a11y_tree`, writes every expected name from its
 own translation table and compares `note.md` byte for byte after the Save.
+
+**What the app does and the observer does.** The app opens `note.md` itself,
+before the observer starts, because the file rows' AT-SPI action has no name
+and what it does is untried (slice 3's first task). The observer then checks
+the controls that need no document, then those that do, inserts one marker
+through EditableText, presses Save through its action, and the app asserts the
+bytes on disk. The verdict's `observations` list says what is recorded and not
+asserted, for example what the file rows expose.
+
+**The self-test.** Started by hand with the input `self_test: skip-save`, the
+observer does everything except press Save, and the run **must fail**, with the
+app side saying that `note.md` is unchanged. That is the proof, on the real
+runner, that the disk check is what makes a normal run pass. The input does
+nothing unless chosen, and no automatic trigger ever sets it.
 
 **Reading a failure.** The run stops at the first anomaly. The log prints the
 step, what was required and what was found; the report holds the same, the

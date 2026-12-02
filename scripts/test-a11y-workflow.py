@@ -41,6 +41,10 @@ def main():
     workflow = yaml.safe_load((REPO / ".github" / "workflows" / "a11y-tree.yml").read_text())
     triggers = workflow.get("on", workflow.get(True))  # YAML reads a bare `on` as True
     check("it is started by hand only", list(triggers) == ["workflow_dispatch"], triggers)
+    inputs = (triggers["workflow_dispatch"] or {}).get("inputs", {})
+    check("it has one input, self_test, a choice of none and skip-save, defaulting to none",
+          list(inputs) == ["self_test"] and inputs["self_test"].get("type") == "choice"
+          and inputs["self_test"].get("options") == ["none", "skip-save"] and inputs["self_test"].get("default") == "none", inputs)
     steps = workflow["jobs"]["a11y-tree"]["steps"]
     runs = [str(s.get("run", "")) for s in steps]
 
@@ -52,6 +56,9 @@ def main():
     check("the unit tests run before the build, the run after it", unit < build < run, (unit, build, run))
     check("the step tests run in the same step as the observer tests", "test-a11y-steps.py" in runs[unit])
     check("the run uses the release binary", "target/release/bekoedit" in runs[run])
+    run_step = steps[run]
+    check("the input reaches the run through the environment, never interpolated into the script",
+          run_step.get("env", {}).get("A11Y_SELF_TEST") == "${{ inputs.self_test }}" and "inputs." not in runs[run], run_step)
     upload = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
     check("exactly one upload, pinned by hash", len(upload) == 1 and re.search(r"@[0-9a-f]{40}", upload[0]["uses"]) is not None)
     check("the upload runs even when the run failed", upload and upload[0].get("if") == "always()", upload and upload[0].get("if"))
@@ -65,7 +72,12 @@ def main():
 
     env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
     done = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "/bin/true", "/nonexistent"], capture_output=True, text=True, env=env)
-    check("the run script refuses outside GitHub Actions", done.returncode == 2 and "only in GitHub Actions" in done.stderr, (done.returncode, done.stderr))
+    check("the run script refuses outside GitHub Actions, in the outer mode", done.returncode == 2 and "only in GitHub Actions" in done.stderr, (done.returncode, done.stderr))
+    inside = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "--inside", "/bin/true", "/nonexistent", "/nonexistent"], capture_output=True, text=True, env=env)
+    check("and in the --inside mode, which would start a window and an accessibility bus",
+          inside.returncode == 2 and "only in GitHub Actions" in inside.stderr and "launched" not in inside.stdout, (inside.returncode, inside.stderr, inside.stdout))
+    bad = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "/bin/true", "/nonexistent"], capture_output=True, text=True, env={**env, "GITHUB_ACTIONS": "true", "A11Y_SELF_TEST": "bogus"})
+    check("an unknown self-test is refused before anything starts", bad.returncode == 2 and "unknown A11Y_SELF_TEST" in bad.stderr, (bad.returncode, bad.stderr))
 
     observer = (REPO / "scripts" / "a11y-observer.py").read_text() + (REPO / "scripts" / "a11y_steps.py").read_text()
     code = "\n".join(line for line in observer.splitlines() if not line.lstrip().startswith("#"))

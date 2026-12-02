@@ -85,7 +85,7 @@ def shell(names=NAMES, selected="mode.text", tabs=("mode.text", "mode.form", "mo
             n("page tab list", names["editor.mode_label"], children=[
                 n("page tab", names[k], actions=["click"], states=["selected"] if k == selected else []) for k in tabs]),
             n("push button", names["editor.save"], actions=["click"]),
-            n("push button", names["menu.app"], actions=["click"]),
+            n("combo box", names["menu.app"], actions=["select"]),
             n("entry", "", states=["editable", "multi line"], text=editor_text) if editor_text is not None else n("section"),
             n("status bar", "", text=names["save.clean"]),
             n("section", "", attrs={"container-live": "polite"}),
@@ -107,42 +107,70 @@ def main():
 
     # --- the whole shell present ---
     check("a complete shell has no problems", t.shell_problems(tree, NAMES, FILES) == [], problems_text(t.shell_problems(tree, NAMES, FILES)))
+    check("a complete open document has no problems", t.document_problems(tree, NAMES, DOC) == [], problems_text(t.document_problems(tree, NAMES, DOC)))
+    # The split (RFC-050 slice 1, round 2): with no document open there are no tabs,
+    # no Save and no editor, and the shell check must still pass.
+    no_doc = shell(tabs=(), editor_text=None)
+    no_doc["children"][0]["children"] = [c for c in no_doc["children"][0]["children"] if c.get("name") not in (NAMES["editor.save"], NAMES["editor.mode_label"])]
+    check("with no document open the shell check passes without tabs, Save or editor", t.shell_problems(no_doc, NAMES, FILES) == [], problems_text(t.shell_problems(no_doc, NAMES, FILES)))
+    check("and the document check names what is missing", any(NAMES["editor.mode_label"] in x["condition"] for x in t.document_problems(no_doc, NAMES, DOC)))
 
     # --- a missing control, a blank name ---
     without_save = copy.deepcopy(tree)
     frame = without_save["children"][0]
     frame["children"] = [c for c in frame["children"] if c.get("name") != NAMES["editor.save"]]
-    p = t.shell_problems(without_save, NAMES, FILES)
+    p = t.document_problems(without_save, NAMES, DOC)
     check("a missing control is reported with its role and name", len(p) == 1 and NAMES["editor.save"] in p[0]["condition"] and "button" in p[0]["condition"], problems_text(p))
-    check("and with the nearest buttons that are there", p and NAMES["menu.app"] in problems_text(p[0]["found"]))
+    check("and with the nearest buttons that are there", p and NAMES["explorer.new_file"] in problems_text(p[0]["found"]))
     blank = copy.deepcopy(tree)
     for node in t.walk(blank):
         if node.get("name") == NAMES["editor.save"]:
             node["name"] = ""
-    p = t.shell_problems(blank, NAMES, FILES)
+    p = t.document_problems(blank, NAMES, DOC)
     check("a blank accessible name is a missing control, not a pass", len(p) == 1 and NAMES["editor.save"] in p[0]["condition"], problems_text(p))
     english = shell(names={**NAMES, "editor.save": "Save"})
-    check("the wrong language's name is a missing control", any(NAMES["editor.save"] in x["condition"] for x in t.shell_problems(english, NAMES, FILES)))
+    check("the wrong language's name is a missing control", any(NAMES["editor.save"] in x["condition"] for x in t.document_problems(english, NAMES, DOC)))
     norows = shell(files=["note.md"])
     check("a seeded file with no row is reported by file name", any("other.md" in x["condition"] for x in t.shell_problems(norows, NAMES, FILES)))
     noaction = copy.deepcopy(tree)
     for node in t.walk(noaction):
-        if node.get("name") == "note.md":
+        if node.get("name") in FILES:
             node["actions"] = []
-    check("a row with no action to open it is reported", any("action to open it" in x["condition"] for x in t.shell_problems(noaction, NAMES, FILES)))
+    check("a row with no action is NOT a problem: it is observed, in words, and not asserted",
+          t.shell_problems(noaction, NAMES, FILES) == [] and t.row_observation(noaction, FILES) == "file rows expose no action (finding, RFC-050 slice 3)",
+          t.row_observation(noaction, FILES))
+    check("rows with a named action are observed as such",
+          t.row_observation(tree, FILES).startswith("file rows expose named actions") and "click" in t.row_observation(tree, FILES))
+    unnamed = copy.deepcopy(tree)
+    for node in t.walk(unnamed):
+        if node.get("name") in FILES:
+            node["actions"] = [""]
+    check("rows with one unnamed action are observed as that, not as having none",
+          t.row_observation(unnamed, FILES) == "file rows expose one action with no name (effect untried, RFC-050 slice 3)")
+    check("no row at all is observed as that", t.row_observation(norows, ["gone.md"]) == "file rows: none found")
+    nomenu = copy.deepcopy(tree)
+    for node in t.walk(nomenu):
+        if node.get("name") == NAMES["menu.app"]:
+            node["actions"] = []
+    check("an app menu with no action is a problem", any("app menu has an action" in x["condition"] for x in t.shell_problems(nomenu, NAMES, FILES)))
+    asbutton = shell()
+    for node in t.walk(asbutton):
+        if node.get("name") == NAMES["menu.app"]:
+            node["role"] = "push button"
+    check("the app menu is matched as WebKit reports it, a combo box, and not as any button", any(NAMES["menu.app"] in x["condition"] for x in t.shell_problems(asbutton, NAMES, FILES)))
 
     nosave = copy.deepcopy(tree)
     for node in t.walk(nosave):
         if node.get("name") == NAMES["editor.save"]:
             node["actions"] = []
-    p = t.shell_problems(nosave, NAMES, FILES)
+    p = t.document_problems(nosave, NAMES, DOC)
     check("a Save control with no action is reported as that, and nothing else", len(p) == 1 and "Save control has an action" in p[0]["condition"], problems_text(p))
 
     # --- the tabs: exactly one selected, the right one ---
-    check("two selected tabs are reported", any("exactly one tab selected" in x["condition"] for x in t.shell_problems(
-        (lambda x: (x["children"][0]["children"][1]["children"][1]["states"].append("selected"), x)[1])(copy.deepcopy(tree)), NAMES, FILES)))
-    check("the wrong tab selected is reported", any("exactly one tab selected" in x["condition"] for x in t.shell_problems(shell(selected="mode.form"), NAMES, FILES)))
-    check("no tab selected is reported", any("exactly one tab selected" in x["condition"] for x in t.shell_problems(shell(selected="none"), NAMES, FILES)))
+    check("two selected tabs are reported", any("exactly one tab selected" in x["condition"] for x in t.document_problems(
+        (lambda x: (x["children"][0]["children"][1]["children"][1]["states"].append("selected"), x)[1])(copy.deepcopy(tree)), NAMES, DOC)))
+    check("the wrong tab selected is reported", any("exactly one tab selected" in x["condition"] for x in t.document_problems(shell(selected="mode.form"), NAMES, DOC)))
+    check("no tab selected is reported", any("exactly one tab selected" in x["condition"] for x in t.document_problems(shell(selected="none"), NAMES, DOC)))
 
     # --- picking the application by pid ---
     apps = [n("application", "bekoedit", pid=111), n("application", "bekoedit", pid=PID), n("application", "other", pid=333)]
@@ -191,13 +219,13 @@ def main():
 
     # --- the first problem aborts; the report holds what the handoff asks ---
     try:
-        t.first_problem(t.shell_problems(without_save, NAMES, FILES))
+        t.first_problem(t.document_problems(without_save, NAMES, DOC))
         check("a problem raises an anomaly", False)
     except t.Anomaly as anomaly:
         report = t.abort_report(anomaly, without_save, ["pick the application", "wait for the shell"])
         lines = t.render_report(report)
         check("the abort report names the step, the condition, what was found and how far it got",
-              report["verdict"] == "ABORT" and report["step"] == "the shell is in the tree" and NAMES["editor.save"] in report["condition"]
+              report["verdict"] == "ABORT" and report["step"] == "a document is open" and NAMES["editor.save"] in report["condition"]
               and report["found"] and report["steps_done"] == ["pick the application", "wait for the shell"] and report["tree"]["role"] == "application")
         check("and prints them", len(lines) == 4 and "required:" in lines[1] and "found:" in lines[2] and "done before: pick the application" in lines[3], str(lines))
     t.first_problem([])
@@ -210,8 +238,19 @@ def main():
     wide = n("a", children=[n("x", str(i)) for i in range(100)])
     cut = t.truncate(wide, max_children=10)
     check("a dump keeps the first children and counts the rest", len(cut["children"]) == 11 and "90 more" in cut["children"][-1]["truncated"])
+    sums = dict(line.split("  ", 1)[::-1] for line in (HERE / "testdata" / "a11y" / "SHA256SUMS").read_text().splitlines())
+    import hashlib
+    for name, want in sums.items():
+        got = hashlib.sha256((HERE / "testdata" / "a11y" / name).read_bytes()).hexdigest()
+        check(f"the recorded fixture {name} matches its checksum", got == want, f"{got} != {want}")
     fixture = json.loads((HERE / "testdata" / "a11y" / "tree-ja.json").read_text())
-    check("the recorded fixture loads and passes the shell check", t.shell_problems(fixture, NAMES, FILES) == [], problems_text(t.shell_problems(fixture, NAMES, FILES)))
+    check("the recorded fixture (the real tree of 2026-11-13, no document open) passes the shell check", t.shell_problems(fixture, NAMES, FILES) == [], problems_text(t.shell_problems(fixture, NAMES, FILES)))
+    check("and its file rows are observed as exposing one unnamed action (what the real WebKit gave)", t.row_observation(fixture, FILES) == "file rows expose one action with no name (effect untried, RFC-050 slice 3)", t.row_observation(fixture, FILES))
+    check("and, with no document open, the document check fails on the tablist", any(NAMES["editor.mode_label"] in x["condition"] for x in t.document_problems(fixture, NAMES, DOC)))
+    check("the real tree's notices area is a live region", t.notices_problems(fixture) == [])
+    report = t.abort_report(t.Anomaly("s", "c", {}), fixture, ["a"], ["file rows expose no action (finding, RFC-050 slice 3)"])
+    check("an abort report carries the observations, and prints them", report["observations"] and any("observed: file rows expose no action" in l for l in t.render_report(report)))
+    check("a pass prints its observations too", any("observed:" in l for l in t.render_report({"verdict": "PASS", "steps_done": ["a"], "observations": ["x"]})))
 
     # --- the observer and the app agree on the expectation keys ---
     app_source = (HERE.parent / "crates/bekoedit-app/src/webview_smoke/release_checks/a11y_tree.rs").read_text()

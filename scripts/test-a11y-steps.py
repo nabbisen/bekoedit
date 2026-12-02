@@ -49,11 +49,12 @@ def check(name, ok, detail=""):
 class Fake:
     """A model of the app. `break_*` flags are the faults the cases inject."""
 
-    def __init__(self, late=0, never=False, save_without_action=False, ignore_edit=False, settings_sticks=False):
+    def __init__(self, late=0, never=False, save_without_action=False, ignore_edit=False, settings_sticks=False, file_open=True):
         self.polls = 0
         self.late, self.never = late, never
         self.save_without_action, self.ignore_edit, self.settings_sticks = save_without_action, ignore_edit, settings_sticks
-        self.file_open = False
+        # The app opens the first file before the observer starts (round 2).
+        self.file_open = file_open
         self.text = EXPECTED["document"]
         self.status = "save.clean"
         self.mode = "mode.text"
@@ -90,12 +91,12 @@ class Fake:
             node("landmark", n["explorer.label"], children=[
                 node("push button", n["explorer.new_file"], actions=["click"]),
                 node("tree", n["explorer.tree_label"], children=[
-                    node("tree item", f, actions=["click"], kind="row") for f in EXPECTED["files"]])]),
-            node("page tab list", n["editor.mode_label"], children=[
+                    node("tree item", f, actions=[""], kind="row") for f in EXPECTED["files"]])]),
+            *([node("page tab list", n["editor.mode_label"], children=[
                 node("page tab", n[k], actions=["click"], kind=k, states=["selected"] if k == self.mode else [])
                 for k in ("mode.text", "mode.form", "mode.preview")]),
-            node("push button", n["editor.save"], actions=save_actions, kind="save"),
-            node("push button", n["menu.app"], actions=["click"], kind="menu"),
+               node("push button", n["editor.save"], actions=save_actions, kind="save")] if self.file_open else []),
+            node("combo box", n["menu.app"], actions=["select"], kind="menu"),
             node("status bar", "", text=n[self.status]),
             node("section", "", attrs={"container-live": "polite"}),
         ]
@@ -144,13 +145,18 @@ def main():
     fake = Fake()
     obs, report, anomaly = run(fake)
     check("a whole run passes", anomaly is None and report and "PASSED" in report[0], anomaly and (anomaly.step, anomaly.condition, anomaly.found))
-    check("it did every step", len(obs.steps_done) == 8, obs.steps_done)
+    check("it did every step", len(obs.steps_done) == 9, obs.steps_done)
+    check("it never touched a file row: the app opened the file, the rows have no named action",
+          not any(":row:" in op for op in fake.log), fake.log)
+    check("it recorded what the rows expose, in words, as an observation and not as an assertion",
+          obs.observations == ["file rows expose one action with no name (effect untried, RFC-050 slice 3)"], obs.observations)
+    check("and the pass report prints it", any("observed: file rows expose one action with no name" in line for line in report), report)
     check("the file on disk is the marker then the original", fake.disk == "ZQ7" + EXPECTED["document"], fake.disk)
     check("the observer acted only through actions and EditableText",
           all(op == "snapshot" or op.startswith(("act:", "insert:")) for op in fake.log))
     check("it pressed Save, the Form tab, the menu, Settings and Close, in that order",
-          [o for o in fake.log if o.startswith("act:") and o != "act:row:click"] ==
-          ["act:save:click", "act:mode.form:click", "act:menu:click", "act:settings:click", "act:close:click"], fake.log)
+          [o for o in fake.log if o.startswith("act:")] ==
+          ["act:save:click", "act:mode.form:click", "act:menu:select", "act:settings:click", "act:close:click"], fake.log)
 
     obs, report, anomaly = run(Fake(late=5))
     check("a shell that appears late passes", anomaly is None)
@@ -173,7 +179,25 @@ def main():
 
     obs, report, anomaly = run(Fake(settings_sticks=True))
     check("a Settings dialog that does not close stops there", anomaly is not None and anomaly.step == "close Settings", anomaly and (anomaly.step, anomaly.condition))
-    check("and everything before it is recorded as done", len(obs.steps_done) == 6, obs.steps_done)
+    check("and everything before it is recorded as done", len(obs.steps_done) == 7, obs.steps_done)
+
+    # --- the order: no-document controls first, then the document's ---
+    obs, report, anomaly = run(Fake(file_open=False))
+    check("with no document open the shell and notices pass, and the run stops at the document, naming the tablist",
+          anomaly is not None and anomaly.step == "a document is open" and NAMES["editor.mode_label"] in anomaly.condition,
+          anomaly and (anomaly.step, anomaly.condition))
+    check("and the two no-document steps are recorded as done before it", obs.steps_done[:2] == [
+        "the explorer, its file rows and the app menu are in the tree", "the notices area is a live region while empty"], obs.steps_done)
+
+    # --- the self-test: everything except Save ---
+    fake = Fake()
+    clock = {"now": 0.0}
+    obs = s.Observer(fake, EXPECTED, sleep=lambda x: clock.__setitem__("now", clock["now"] + x), clock=lambda: clock["now"], skip_save=True)
+    report = obs.run()
+    check("skip-save: the observer finishes everything else", "PASSED" in report[0] and len(obs.steps_done) == 9, obs.steps_done)
+    check("skip-save: Save is never pressed", "act:save:click" not in fake.log, fake.log)
+    check("skip-save: the file on disk is untouched, which is what the app side must then fail on", fake.disk == EXPECTED["document"], fake.disk)
+    check("skip-save: the report says so", "self-test skip-save: Save was NOT pressed" in obs.observations, obs.observations)
 
     fake = Fake()
     obs, _, _ = run(fake)

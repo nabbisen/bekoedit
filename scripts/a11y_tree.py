@@ -39,6 +39,11 @@ ROLE_ALIASES = {
     "toolbar": ["tool bar"],
     "textbox": ["entry", "text", "paragraph"],
     "combobox": ["combo box"],
+    # A button with aria-haspopup (the app menu): WebKit exposes it as a combo
+    # box with a `select` action (RFC-050 slice 1, first real run, 2026-11-13).
+    # Whether that is what a screen-reader user should hear is slice 2's and
+    # slice 3's question; the observer matches what WebKit reports.
+    "menubutton": ["combo box"],
     "checkbox": ["check box"],
     "spinbutton": ["spin button"],
     "menu": ["menu"],
@@ -155,7 +160,10 @@ def _selected(node):
 
 
 def shell_problems(tree, names, files):
-    """What the shell must expose once the workspace is open in Text Mode."""
+    """What the shell must expose with no document needed: the window, the
+    explorer with its tree and file rows, and the app menu. The editor's own
+    controls (the tabs, Save, the editor) are `document_problems`: they exist
+    only once a document is open."""
     problems = []
     step = "the shell is in the tree"
     windows = [n for n in walk(tree) if role_matches("window", n.get("role", "")) and names["app.title"].lower() in (n.get("name") or "").lower()]
@@ -165,9 +173,22 @@ def shell_problems(tree, names, files):
     _need(tree, step, "tree", names["explorer.tree_label"], problems, "explorer.tree_label")
     _need(tree, step, "button", names["explorer.new_file"], problems, "explorer.new_file")
     for file_name in files:
-        row = _need(tree, step, "treeitem", file_name, problems, "a seeded file's row")
-        if row is not None and not row.get("actions"):
-            problems.append({"step": step, "condition": f"the row {file_name!r} has an action to open it", "found": row})
+        # Present and named by the file name alone. Whether a row has an action
+        # is an observation (`row_observation`), not asserted: finding, RFC-050
+        # slice 3.
+        _need(tree, step, "treeitem", file_name, problems, "a seeded file's row")
+    menu = _need(tree, step, "menubutton", names["menu.app"], problems, "menu.app")
+    if menu is not None and not menu.get("actions"):
+        problems.append({"step": step, "condition": "the app menu has an action", "found": menu})
+    return problems
+
+
+def document_problems(tree, names, document_text):
+    """What the editor's own controls must expose once a document is open in
+    Text Mode: the mode tabs (exactly Text selected), Save with an action, and
+    the editor holding the document."""
+    problems = []
+    step = "a document is open"
     _need(tree, step, "tablist", names["editor.mode_label"], problems, "editor.mode_label")
     tabs = {key: _need(tree, step, "tab", names[key], problems, key) for key in ("mode.text", "mode.form", "mode.preview")}
     if all(tabs.values()):
@@ -177,8 +198,24 @@ def shell_problems(tree, names, files):
     save = _need(tree, step, "button", names["editor.save"], problems, "editor.save")
     if save is not None and not save.get("actions"):
         problems.append({"step": step, "condition": "the Save control has an action", "found": save})
-    _need(tree, step, "button", names["menu.app"], problems, "menu.app")
-    return problems
+    return problems + editor_problems(tree, document_text)
+
+
+def row_observation(tree, files):
+    """One line for the verdict about the file rows' actions. Observed, not
+    asserted (RFC-050 slice 3 owns the rows). What the first real run showed
+    (2026-11-13): each row has one AT-SPI action whose name is the empty
+    string; what performing it does is untried."""
+    present = [r[0] for f in files if (r := find_all(tree, "treeitem", f))]
+    if not present:
+        return "file rows: none found"
+    named = {r["name"]: [a for a in r.get("actions", []) if a] for r in present}
+    named = {k: v for k, v in named.items() if v}
+    if named:
+        return f"file rows expose named actions {named}: slice 3's concern, to be asserted once settled"
+    if any(r.get("actions") for r in present):
+        return "file rows expose one action with no name (effect untried, RFC-050 slice 3)"
+    return "file rows expose no action (finding, RFC-050 slice 3)"
 
 
 def editor_node(tree, document_text):
@@ -263,7 +300,7 @@ def truncate(tree, max_depth=14, max_children=60):
     return cut(tree, 0)
 
 
-def abort_report(anomaly, tree, steps_done):
+def abort_report(anomaly, tree, steps_done, observations=()):
     """The report written when a step fails: which step, what was required, what
     was found, how far the run got, and a truncated tree. No document text is in
     it beyond what is in the tree's own names and text."""
@@ -273,18 +310,21 @@ def abort_report(anomaly, tree, steps_done):
         "condition": anomaly.condition,
         "found": anomaly.found,
         "steps_done": list(steps_done),
+        "observations": list(observations),
         "tree": truncate(tree) if tree else None,
     }
 
 
 def render_report(report):
     """The lines printed to the log for a verdict."""
+    observed = [f"  observed: {line}" for line in report.get("observations", [])]
     if report["verdict"] != "ABORT":
-        return [f"a11y observer PASSED: {', '.join(report['steps_done'])}"]
+        return [f"a11y observer PASSED: {', '.join(report['steps_done'])}", *observed]
     found = json.dumps(report["found"], ensure_ascii=False)
     return [
         f"a11y observer ABORT at step {report['step']!r}",
         f"  required: {report['condition']}",
         f"  found:    {found[:1500]}",
         f"  done before: {', '.join(report['steps_done']) or 'nothing'}",
+        *observed,
     ]

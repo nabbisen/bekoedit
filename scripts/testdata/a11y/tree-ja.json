@@ -9,166 +9,626 @@
   {
    "role": "frame",
    "name": "bekoedit",
-   "states": [],
+   "states": [
+    "active",
+    "enabled",
+    "resizable",
+    "sensitive",
+    "showing",
+    "visible"
+   ],
    "actions": [],
-   "attrs": {},
+   "attrs": {
+    "toolkit": "gtk",
+    "window-type": "normal"
+   },
    "text": null,
    "children": [
     {
-     "role": "landmark",
-     "name": "ワークスペースエクスプローラ",
-     "states": [],
+     "role": "filler",
+     "name": "",
+     "states": [
+      "enabled",
+      "sensitive",
+      "showing",
+      "vertical",
+      "visible"
+     ],
      "actions": [],
-     "attrs": {},
+     "attrs": {
+      "toolkit": "gtk"
+     },
      "text": null,
      "children": [
       {
-       "role": "push button",
-       "name": "新規ファイル",
-       "states": [],
-       "actions": [
-        "click"
-       ],
-       "attrs": {},
-       "text": null,
-       "children": []
-      },
-      {
-       "role": "tree",
-       "name": "ファイル",
+       "role": "filler",
+       "name": "",
        "states": [],
        "actions": [],
        "attrs": {},
        "text": null,
        "children": [
         {
-         "role": "tree item",
-         "name": "note.md",
-         "states": [
-          "selectable"
-         ],
-         "actions": [
-          "click"
-         ],
-         "attrs": {},
+         "role": "filler",
+         "name": "",
+         "states": [],
+         "actions": [],
+         "attrs": {
+          "toolkit": "WebKitGTK"
+         },
          "text": null,
-         "children": []
-        },
-        {
-         "role": "tree item",
-         "name": "other.md",
-         "states": [
-          "selectable"
-         ],
-         "actions": [
-          "click"
-         ],
-         "attrs": {},
-         "text": null,
-         "children": []
+         "children": [
+          {
+           "role": "scroll pane",
+           "name": "",
+           "states": [
+            "enabled",
+            "focusable",
+            "sensitive"
+           ],
+           "actions": [
+            ""
+           ],
+           "attrs": {
+            "toolkit": "WebKitGTK"
+           },
+           "text": null,
+           "children": [
+            {
+             "role": "document web",
+             "name": "Dioxus app",
+             "states": [
+              "enabled",
+              "focusable",
+              "sensitive",
+              "showing",
+              "visible"
+             ],
+             "actions": [
+              ""
+             ],
+             "attrs": {
+              "toolkit": "WebKitGTK"
+             },
+             "text": null,
+             "children": [
+              {
+               "role": "status bar",
+               "name": "",
+               "states": [
+                "enabled",
+                "sensitive",
+                "visible"
+               ],
+               "actions": [
+                ""
+               ],
+               "attrs": {
+                "tag": "div",
+                "live": "polite",
+                "xml-roles": "status",
+                "container-relevant": "additions text",
+                "computed-role": "status",
+                "container-live": "polite",
+                "toolkit": "WebKitGTK",
+                "container-live-role": "status",
+                "relevant": "additions text"
+               },
+               "text": null,
+               "children": []
+              },
+              {
+               "role": "landmark",
+               "name": "",
+               "states": [
+                "enabled",
+                "sensitive",
+                "showing",
+                "visible"
+               ],
+               "actions": [
+                ""
+               ],
+               "attrs": {
+                "tag": "header",
+                "toolkit": "WebKitGTK",
+                "computed-role": "banner",
+                "xml-roles": "banner"
+               },
+               "text": null,
+               "children": [
+                {
+                 "role": "button",
+                 "name": "bekoedit",
+                 "states": [
+                  "enabled",
+                  "focusable",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  "press"
+                 ],
+                 "attrs": {
+                  "tag": "button",
+                  "toolkit": "WebKitGTK",
+                  "id": "app-bar-logo-trigger",
+                  "computed-role": "button"
+                 },
+                 "text": null,
+                 "children": []
+                },
+                {
+                 "role": "section",
+                 "name": "",
+                 "states": [
+                  "enabled",
+                  "sensitive",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "div",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "generic"
+                 },
+                 "text": "",
+                 "children": []
+                },
+                {
+                 "role": "section",
+                 "name": "",
+                 "states": [
+                  "enabled",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "div",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "generic"
+                 },
+                 "text": "￼",
+                 "children": [
+                  {
+                   "role": "combo box",
+                   "name": "アプリケーションメニュー",
+                   "states": [
+                    "enabled",
+                    "focusable",
+                    "has popup",
+                    "sensitive",
+                    "showing",
+                    "visible"
+                   ],
+                   "actions": [
+                    "select"
+                   ],
+                   "attrs": {
+                    "haspopup": "menu",
+                    "tag": "button",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "button",
+                    "id": "app-menu-trigger"
+                   },
+                   "text": null,
+                   "children": [
+                    {
+                     "role": "section",
+                     "name": "",
+                     "states": [
+                      "enabled",
+                      "sensitive",
+                      "showing",
+                      "visible"
+                     ],
+                     "actions": [
+                      ""
+                     ],
+                     "attrs": {
+                      "toolkit": "WebKitGTK"
+                     },
+                     "text": "⋯",
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "landmark",
+               "name": "ワークスペースエクスプローラ",
+               "states": [
+                "enabled",
+                "sensitive",
+                "showing",
+                "visible"
+               ],
+               "actions": [
+                ""
+               ],
+               "attrs": {
+                "tag": "aside",
+                "toolkit": "WebKitGTK",
+                "computed-role": "complementary",
+                "xml-roles": "complementary"
+               },
+               "text": null,
+               "children": [
+                {
+                 "role": "button",
+                 "name": "検索",
+                 "states": [
+                  "enabled",
+                  "expandable",
+                  "focusable",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  "press"
+                 ],
+                 "attrs": {
+                  "tag": "button",
+                  "toolkit": "WebKitGTK",
+                  "id": "workspace-search-trigger",
+                  "computed-role": "button"
+                 },
+                 "text": null,
+                 "children": []
+                },
+                {
+                 "role": "section",
+                 "name": "",
+                 "states": [
+                  "enabled",
+                  "sensitive",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "div",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "generic"
+                 },
+                 "text": "",
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "name": "新規ファイル",
+                 "states": [
+                  "enabled",
+                  "expandable",
+                  "focusable",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  "press"
+                 ],
+                 "attrs": {
+                  "tag": "button",
+                  "toolkit": "WebKitGTK",
+                  "id": "workspace-new-file-trigger",
+                  "computed-role": "button"
+                 },
+                 "text": null,
+                 "children": []
+                },
+                {
+                 "role": "tree",
+                 "name": "ファイル",
+                 "states": [
+                  "enabled",
+                  "selectable",
+                  "sensitive",
+                  "showing",
+                  "vertical",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "div",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "tree",
+                  "xml-roles": "tree"
+                 },
+                 "text": null,
+                 "children": [
+                  {
+                   "role": "tree item",
+                   "name": "save-project",
+                   "states": [
+                    "enabled",
+                    "expandable",
+                    "expanded",
+                    "focusable",
+                    "selectable",
+                    "sensitive",
+                    "showing",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "level": "1",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "treeitem",
+                    "tag": "button",
+                    "xml-roles": "treeitem"
+                   },
+                   "text": null,
+                   "children": []
+                  },
+                  {
+                   "role": "tree item",
+                   "name": "note.md",
+                   "states": [
+                    "enabled",
+                    "expandable",
+                    "focusable",
+                    "selectable",
+                    "sensitive",
+                    "showing",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "level": "1",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "treeitem",
+                    "tag": "button",
+                    "xml-roles": "treeitem"
+                   },
+                   "text": null,
+                   "children": []
+                  },
+                  {
+                   "role": "tree item",
+                   "name": "other.md",
+                   "states": [
+                    "enabled",
+                    "expandable",
+                    "focusable",
+                    "selectable",
+                    "sensitive",
+                    "showing",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "level": "1",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "treeitem",
+                    "tag": "button",
+                    "xml-roles": "treeitem"
+                   },
+                   "text": null,
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "landmark",
+               "name": "",
+               "states": [
+                "enabled",
+                "sensitive",
+                "showing",
+                "visible"
+               ],
+               "actions": [
+                ""
+               ],
+               "attrs": {
+                "tag": "main",
+                "toolkit": "WebKitGTK",
+                "computed-role": "main",
+                "xml-roles": "main"
+               },
+               "text": null,
+               "children": [
+                {
+                 "role": "tool bar",
+                 "name": "エディタツールバー",
+                 "states": [
+                  "enabled",
+                  "horizontal",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "header",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "toolbar",
+                  "xml-roles": "toolbar"
+                 },
+                 "text": null,
+                 "children": [
+                  {
+                   "role": "button",
+                   "name": "サイドバーを切り替え",
+                   "states": [
+                    "enabled",
+                    "focusable",
+                    "sensitive",
+                    "showing",
+                    "visible"
+                   ],
+                   "actions": [
+                    "press"
+                   ],
+                   "attrs": {
+                    "tag": "button",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "button"
+                   },
+                   "text": null,
+                   "children": []
+                  },
+                  {
+                   "role": "section",
+                   "name": "",
+                   "states": [
+                    "enabled",
+                    "sensitive",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "tag": "div",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "generic"
+                   },
+                   "text": "",
+                   "children": []
+                  },
+                  {
+                   "role": "section",
+                   "name": "",
+                   "states": [
+                    "enabled",
+                    "sensitive",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "tag": "div",
+                    "toolkit": "WebKitGTK",
+                    "computed-role": "generic"
+                   },
+                   "text": "",
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "paragraph",
+                 "name": "",
+                 "states": [
+                  "enabled",
+                  "sensitive",
+                  "showing",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "p",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "paragraph"
+                 },
+                 "text": "編集するMarkdownファイルを選択してください。",
+                 "children": []
+                },
+                {
+                 "role": "footer",
+                 "name": "",
+                 "states": [
+                  "enabled",
+                  "sensitive",
+                  "visible"
+                 ],
+                 "actions": [
+                  ""
+                 ],
+                 "attrs": {
+                  "tag": "footer",
+                  "toolkit": "WebKitGTK",
+                  "computed-role": "sectionfooter"
+                 },
+                 "text": null,
+                 "children": [
+                  {
+                   "role": "status bar",
+                   "name": "",
+                   "states": [
+                    "enabled",
+                    "sensitive",
+                    "visible"
+                   ],
+                   "actions": [
+                    ""
+                   ],
+                   "attrs": {
+                    "tag": "span",
+                    "atomic": "true",
+                    "live": "polite",
+                    "xml-roles": "status",
+                    "container-relevant": "additions text",
+                    "container-live": "polite",
+                    "computed-role": "status",
+                    "toolkit": "WebKitGTK",
+                    "container-atomic": "true",
+                    "container-live-role": "status",
+                    "relevant": "additions text"
+                   },
+                   "text": "変更なし",
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "scroll bar",
+             "name": "",
+             "states": [
+              "enabled",
+              "sensitive",
+              "vertical"
+             ],
+             "actions": [
+              ""
+             ],
+             "attrs": {
+              "toolkit": "WebKitGTK",
+              "computed-role": "scrollbar"
+             },
+             "text": null,
+             "children": []
+            }
+           ]
+          }
+         ]
         }
        ]
       }
      ]
-    },
-    {
-     "role": "page tab list",
-     "name": "編集モード",
-     "states": [],
-     "actions": [],
-     "attrs": {},
-     "text": null,
-     "children": [
-      {
-       "role": "page tab",
-       "name": "テキスト",
-       "states": [
-        "selected"
-       ],
-       "actions": [
-        "click"
-       ],
-       "attrs": {},
-       "text": null,
-       "children": []
-      },
-      {
-       "role": "page tab",
-       "name": "フォーム",
-       "states": [],
-       "actions": [
-        "click"
-       ],
-       "attrs": {},
-       "text": null,
-       "children": []
-      },
-      {
-       "role": "page tab",
-       "name": "プレビュー",
-       "states": [],
-       "actions": [
-        "click"
-       ],
-       "attrs": {},
-       "text": null,
-       "children": []
-      }
-     ]
-    },
-    {
-     "role": "push button",
-     "name": "保存",
-     "states": [],
-     "actions": [
-      "click"
-     ],
-     "attrs": {},
-     "text": null,
-     "children": []
-    },
-    {
-     "role": "push button",
-     "name": "アプリケーションメニュー",
-     "states": [],
-     "actions": [
-      "click"
-     ],
-     "attrs": {},
-     "text": null,
-     "children": []
-    },
-    {
-     "role": "entry",
-     "name": "",
-     "states": [
-      "editable",
-      "multi line"
-     ],
-     "actions": [],
-     "attrs": {},
-     "text": "# Title\n\nA paragraph.\n",
-     "children": []
-    },
-    {
-     "role": "status bar",
-     "name": "",
-     "states": [],
-     "actions": [],
-     "attrs": {},
-     "text": "すべての変更を保存済み",
-     "children": []
-    },
-    {
-     "role": "section",
-     "name": "",
-     "states": [],
-     "actions": [],
-     "attrs": {
-      "container-live": "polite"
-     },
-     "text": null,
-     "children": []
     }
    ]
   }

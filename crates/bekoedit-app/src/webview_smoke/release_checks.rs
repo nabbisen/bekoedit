@@ -27,8 +27,11 @@ use dioxus::prelude::*;
 
 use bekoedit_core::AppState;
 
+use bekoedit_ui_contract::EditorMode;
+
 use crate::components::toast::Toast;
 use crate::i18n::Lang;
+use crate::source_sync::SourceSyncState;
 
 mod a11y_tree;
 mod bytes;
@@ -240,6 +243,8 @@ pub fn WebViewReleaseChecksDriver() -> Element {
     let state = use_context::<Signal<AppState>>();
     let toasts = use_context::<Signal<Vec<Toast>>>();
     let lang = use_context::<Signal<Lang>>();
+    let mode = use_context::<Signal<EditorMode>>();
+    let source_sync = use_context::<Signal<SourceSyncState>>();
     let terminal = super::launch_config()
         .release_checks
         .clone()
@@ -291,7 +296,9 @@ pub fn WebViewReleaseChecksDriver() -> Element {
                     empty_heading_survives::run(&terminal, &desktop).await
                 }
                 ReleaseScenario::FormUndoRedo => form_undo_redo::run(&terminal, &desktop).await,
-                ReleaseScenario::A11yTree => a11y_tree::run(&terminal, &desktop).await,
+                ReleaseScenario::A11yTree => {
+                    a11y_tree::run(&terminal, state, mode, source_sync, toasts).await
+                }
                 _ => launch::run(&terminal, state, toasts, lang).await,
             };
             // Task 052 §2.3: the focus-claim path's own trace, on every

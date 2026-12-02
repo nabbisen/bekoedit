@@ -8,6 +8,17 @@ name: Accessibility tree
 # markup checks, runs on every CI run in `cargo test`.
 on:
   workflow_dispatch:
+    inputs:
+      # `skip-save` makes the observer do everything except press Save. The run
+      # must then FAIL, with the app side naming the unchanged bytes: that shows,
+      # on the real runner, that the disk check is what makes a normal run pass.
+      # It does nothing unless chosen; the push trigger (step B's follow-up) never
+      # sets it.
+      self_test:
+        description: "Self-test: none (a normal run) or skip-save (must fail on the bytes)"
+        type: choice
+        options: [none, skip-save]
+        default: none
 
 permissions:
   contents: read
@@ -43,6 +54,8 @@ jobs:
       - name: Build desktop app
         run: cargo +1.88.0 build -p bekoedit --release --locked
       - name: Run the observer against the app
+        env:
+          A11Y_SELF_TEST: ${{ inputs.self_test }}
         run: bash scripts/a11y-tree-run.sh target/release/bekoedit "$RUNNER_TEMP/a11y-out"
       # The verdict and the bounded tree dump are kept whether the run passed or
       # not: a failure is read from them (docs/src/release-evidence.md).
@@ -50,6 +63,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: a11y-tree-verdict
+          name: a11y-tree-verdict${{ inputs.self_test == 'skip-save' && '-skip-save' || '' }}
           path: ${{ runner.temp }}/a11y-out/
           if-no-files-found: warn

@@ -2,8 +2,13 @@
 //!
 //! The observer is a separate process that reads bekoedit's AT-SPI tree and acts
 //! only through AT-SPI actions: no clicks, no keystrokes. This scenario does not
-//! touch the UI either. It
+//! touch the UI with input either. It
 //!
+//!  0. waits for the workspace tree, and opens `note.md` through the command the
+//!     tree itself submits (`SourceCommand::OpenDocument`). The file rows' one
+//!     AT-SPI action has no name and its effect is untried (RFC-050 slice 3), so
+//!     the observer does not open files; the app does, before the observer is
+//!     told to start;
 //!  1. writes the expectations file the observer reads: every accessible name the
 //!     observer needs, looked up in Japanese through `i18n.rs`'s own `tr`, so that
 //!     no expected string is typed anywhere else (the run is in Japanese,
@@ -13,7 +18,10 @@
 //!     saved through accessibility actions alone (autosave is pushed out to a day
 //!     in a release-checks run, so only the Save action can have saved it);
 //!  3. waits for the observer to finish (it writes a marker file), so the window
-//!     stays up for its remaining steps.
+//!     stays up for its remaining steps. If it finishes and `note.md` is still
+//!     the original, the run fails there, naming the unchanged bytes: this is
+//!     what the `skip-save` self-test (the observer does everything but press
+//!     Save) must produce on the real runner.
 //!
 //! It is not in `ci.yml`'s scenario loop: it needs the observer, a D-Bus session
 //! and the AT-SPI bus, which `scripts/a11y-tree-run.sh` provides.
@@ -21,11 +29,18 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use dioxus::desktop::DesktopContext;
+use dioxus::prelude::*;
+
+use bekoedit_core::AppState;
+use bekoedit_ui_contract::EditorMode;
 
 use super::ReleaseChecksTerminal;
+use super::dom;
+use super::save::wait_until;
 use super::seed::{EDIT_MARKER, SAVE_FILE};
+use crate::components::toast::Toast;
 use crate::i18n::{Lang, tr};
+use crate::source_sync::{SourceCommand, SourceSyncState, submit_source_command};
 
 pub(super) const NAME: &str = "a11y_tree";
 
@@ -136,6 +151,31 @@ pub(super) fn judge_saved_bytes(original: &[u8], saved: &[u8]) -> SavedBytes {
     }
 }
 
+/// What one look at `note.md` and the observer's marker means, while waiting for
+/// the Save: pure, so it is tested without a window.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Waiting {
+    /// The file differs from the original: go on to judge its bytes.
+    Changed,
+    /// The observer finished, and the file is still the original: nothing saved it.
+    FinishedUnchanged(String),
+    /// Keep waiting.
+    Pending,
+}
+
+pub(super) fn judge_wait(original: &[u8], now: &[u8], observer_done: bool) -> Waiting {
+    if now != original {
+        Waiting::Changed
+    } else if observer_done {
+        Waiting::FinishedUnchanged(format!(
+            "the observer finished, but note.md is unchanged: still the original {} bytes, no `{EDIT_MARKER}` in it",
+            original.len()
+        ))
+    } else {
+        Waiting::Pending
+    }
+}
+
 /// The observer stops at its first anomaly and says why; the run then fails with
 /// that reason instead of waiting out a deadline for something that cannot come.
 fn observer_abort(root: &Path) -> Result<(), String> {
@@ -171,7 +211,10 @@ async fn wait_for<T>(
 
 pub(super) async fn run(
     terminal: &ReleaseChecksTerminal,
-    _desktop: &DesktopContext,
+    state: Signal<AppState>,
+    mode: Signal<EditorMode>,
+    source_sync: Signal<SourceSyncState>,
+    toasts: Signal<Vec<Toast>>,
 ) -> Result<Vec<String>, String> {
     let expectation = &terminal.expectation;
     let file = expectation
@@ -183,6 +226,42 @@ pub(super) async fn run(
         .parent()
         .ok_or_else(|| format!("{NAME}: the workspace has no parent"))?
         .to_path_buf();
+
+    // RFC-050 slice 1, round 2: the file rows expose no AT-SPI action (finding,
+    // slice 3), so the observer cannot open `note.md` through the tree. The app
+    // opens it, through the command the tree itself submits, before the observer
+    // is told to start; the observer then edits and saves it through
+    // accessibility actions alone.
+    wait_until(
+        NAME,
+        "the workspace tree to show the seeded files",
+        || async { Ok(dom::snapshot().await?.tree_rows >= 2) },
+    )
+    .await?;
+    submit_source_command(
+        source_sync,
+        state,
+        mode,
+        toasts,
+        SourceCommand::OpenDocument(PathBuf::from(SAVE_FILE)),
+    );
+    wait_until(NAME, "note.md to be the open document", || async {
+        Ok(state
+            .try_peek()
+            .map(|app| {
+                app.session
+                    .as_ref()
+                    .is_some_and(|s| s.path.file_name().is_some_and(|n| n == SAVE_FILE))
+            })
+            .unwrap_or(false))
+    })
+    .await?;
+    wait_until(NAME, "the editor to mount", || async {
+        dom::editor_mounted().await
+    })
+    .await?;
+    println!("  {NAME}: note.md opened by the app");
+
     write_expectations(&root)?;
     println!(
         "  {NAME}: expectations written to {}",
@@ -196,7 +275,11 @@ pub(super) async fn run(
             observer_abort(&root)?;
             let bytes = std::fs::read(file)
                 .map_err(|e| format!("{NAME}: cannot read {}: {e}", file.display()))?;
-            Ok((bytes != original).then_some(bytes))
+            match judge_wait(&original, &bytes, root.join(DONE_FILE).exists()) {
+                Waiting::Changed => Ok(Some(bytes)),
+                Waiting::FinishedUnchanged(detail) => Err(format!("{NAME}: {detail}")),
+                Waiting::Pending => Ok(None),
+            }
         },
     )
     .await?;
@@ -244,6 +327,29 @@ mod tests {
         assert_eq!(value["names"].as_object().unwrap().len(), A11Y_KEYS.len());
         assert_eq!(value["marker"], EDIT_MARKER);
         assert_eq!(value["files"], serde_json::json!(["note.md", "other.md"]));
+    }
+
+    #[test]
+    fn waiting_for_the_save_ends_on_a_change_or_on_an_observer_that_saved_nothing() {
+        let original = b"# Title\n";
+        assert_eq!(judge_wait(original, original, false), Waiting::Pending);
+        assert_eq!(
+            judge_wait(original, b"ZQ7# Title\n", false),
+            Waiting::Changed
+        );
+        // The observer can finish only after a save; if it finished first, the
+        // bytes are the verdict, and they are named.
+        assert_eq!(
+            judge_wait(original, b"ZQ7# Title\n", true),
+            Waiting::Changed
+        );
+        let Waiting::FinishedUnchanged(detail) = judge_wait(original, original, true) else {
+            panic!("an unchanged file after the observer finished must fail");
+        };
+        assert!(
+            detail.contains("unchanged") && detail.contains("8 bytes"),
+            "{detail}"
+        );
     }
 
     #[test]

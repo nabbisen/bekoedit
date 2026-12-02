@@ -15,10 +15,27 @@
 # instance: the script refuses to start if a bekoedit process already runs, and the
 # observer selects the application by the launched process id.
 #
-# It refuses to run outside GitHub Actions: nothing that starts GTK, WebKit or
+# It refuses to run outside GitHub Actions, in either mode: nothing that starts GTK, WebKit or
 # a window runs on a developer machine, and a live accessibility bus there would
 # be the real desktop's.
 set -euo pipefail
+
+# Both modes refuse outside GitHub Actions: `--inside` starts a window and an
+# accessibility bus too, so it must not be callable by hand on a developer
+# machine either (RFC-050 slice 1, step B).
+if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
+  echo "a11y-tree-run: refused: this runs only in GitHub Actions (it starts a real window and an accessibility bus)" >&2
+  exit 2
+fi
+
+# A11Y_SELF_TEST: empty or "none" for a normal run; "skip-save" makes the observer
+# do everything except press Save, and the run must then FAIL, with the app side
+# naming the unchanged bytes. Anything else is refused.
+case "${A11Y_SELF_TEST:-none}" in
+  none|"") SELF_TEST_ARGS=() ;;
+  skip-save) SELF_TEST_ARGS=(--self-test skip-save) ;;
+  *) echo "a11y-tree-run: refused: unknown A11Y_SELF_TEST '${A11Y_SELF_TEST}'" >&2; exit 2 ;;
+esac
 
 if [ "${1:-}" = "--inside" ]; then
   shift
@@ -41,7 +58,7 @@ if [ "${1:-}" = "--inside" ]; then
   echo "a11y-tree: launched bekoedit, pid $APP"
 
   observer=0
-  python3 scripts/a11y-observer.py --pid "$APP" --profile "$PROFILE" --out "$OUT" || observer=$?
+  python3 scripts/a11y-observer.py --pid "$APP" --profile "$PROFILE" --out "$OUT" "${SELF_TEST_ARGS[@]}" || observer=$?
   app=0
   wait "$APP" || app=$?
   echo "a11y-tree: observer exit $observer, app exit $app"
@@ -49,10 +66,6 @@ if [ "${1:-}" = "--inside" ]; then
   exit
 fi
 
-if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
-  echo "a11y-tree-run: refused: this runs only in GitHub Actions (it starts a real window and an accessibility bus)" >&2
-  exit 2
-fi
 BINARY="$(realpath "${1:?usage: a11y-tree-run.sh PATH/TO/bekoedit OUT_DIR}")"
 OUT="$(realpath -m "${2:?usage: a11y-tree-run.sh PATH/TO/bekoedit OUT_DIR}")"
 if pgrep -x bekoedit >/dev/null; then

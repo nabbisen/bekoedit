@@ -21,7 +21,7 @@ import a11y_tree as T
 # Actions that mean "activate this control", in preference order. A control with
 # none of them has no usable action: that is a finding, not something to work
 # around with a click.
-ACTIVATE = ("click", "press", "activate", "jump", "open")
+ACTIVATE = ("click", "press", "activate", "jump", "open", "select")
 
 LOAD_SECONDS = 60
 STEP_SECONDS = 20
@@ -29,7 +29,7 @@ POLL_SECONDS = 0.25
 
 
 class Observer:
-    def __init__(self, backend, expected, sleep=time.sleep, clock=time.monotonic):
+    def __init__(self, backend, expected, sleep=time.sleep, clock=time.monotonic, skip_save=False):
         self.backend = backend
         self.names = expected["names"]
         self.files = expected["files"]
@@ -37,7 +37,11 @@ class Observer:
         self.document = expected["document"]
         self.sleep = sleep
         self.clock = clock
+        # The self-test (`self_test: skip-save`): do everything except press Save,
+        # so the app side must fail on the bytes it finds unchanged.
+        self.skip_save = skip_save
         self.steps_done = []
+        self.observations = []
         self.last_tree = None
 
     # -- helpers ---------------------------------------------------------
@@ -78,29 +82,36 @@ class Observer:
 
     def run(self):
         n = self.names
+        # The app opened the first file before the observer was told to start
+        # (the file rows expose no action: finding, RFC-050 slice 3), so the
+        # controls that need no document are checked first, then the ones that do.
         self.wait_until("the shell", LOAD_SECONDS, lambda t: T.shell_problems(t, n, self.files))
-        self.done("the shell is in the tree")
+        self.done("the explorer, its file rows and the app menu are in the tree")
+        self.wait_until("the notices area", STEP_SECONDS, T.notices_problems)
+        self.done("the notices area is a live region while empty")
+        self.observations.append(T.row_observation(self.last_tree, self.files))
 
-        note = self.files[0]
-        tree = self.last_tree
-        self.activate("open the first file", tree, "treeitem", note)
-        self.wait_until("the editor", STEP_SECONDS, lambda t: T.editor_problems(t, self.document))
-        self.done(f"{note} opened through its row's action")
+        self.wait_until("the open document", STEP_SECONDS, lambda t: T.document_problems(t, n, self.document))
+        self.done("the mode tabs, Save and the editor are in the tree, with the document in the editor")
 
         editor = T.editor_node(self.last_tree, self.document)
         self.backend.insert_text(editor["ref"], 0, self.marker)
         self.wait_until("the edit", STEP_SECONDS, lambda t: self._status_one_of(t, ("save.dirty", "save.scheduled")))
         self.done("the marker inserted through EditableText; the status reads unsaved")
 
-        self.activate("press Save", self.last_tree, "button", n["editor.save"])
-        self.wait_until("the save", STEP_SECONDS, lambda t: T.save_status_problems(t, n, "save.saved"))
-        self.done("Save pressed through its action; the status reads saved")
+        if self.skip_save:
+            self.observations.append("self-test skip-save: Save was NOT pressed")
+            self.done("self-test: Save left unpressed")
+        else:
+            self.activate("press Save", self.last_tree, "button", n["editor.save"])
+            self.wait_until("the save", STEP_SECONDS, lambda t: T.save_status_problems(t, n, "save.saved"))
+            self.done("Save pressed through its action; the status reads saved")
 
         self.activate("open Form Mode", self.last_tree, "tab", n["mode.form"])
         self.wait_until("Form Mode", STEP_SECONDS, lambda t: T.form_problems(t, n))
         self.done("Form Mode through the tab's action; its fields, history buttons and table are named")
 
-        self.activate("open the app menu", self.last_tree, "button", n["menu.app"])
+        self.activate("open the app menu", self.last_tree, "menubutton", n["menu.app"])
         self.wait_until("the app menu", STEP_SECONDS, lambda t: self._need_item(t, "menuitem", n["settings.title"]))
         self.activate("open Settings", self.last_tree, "menuitem", n["settings.title"])
         self.wait_until("Settings", STEP_SECONDS, lambda t: T.settings_problems(t, n))
@@ -111,8 +122,8 @@ class Observer:
         self.done("Settings closed through its button's action")
 
         T.first_problem(T.notices_problems(self.snapshot()))
-        self.done("the notices area is a live region")
-        return T.render_report({"verdict": "PASS", "steps_done": self.steps_done})
+        self.done("the notices area is still a live region")
+        return T.render_report({"verdict": "PASS", "steps_done": self.steps_done, "observations": self.observations})
 
     # -- small predicates ------------------------------------------------
 

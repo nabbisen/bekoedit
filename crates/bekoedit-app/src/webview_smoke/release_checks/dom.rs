@@ -57,6 +57,17 @@ pub(super) async fn editor_focused() -> Result<bool, String> {
     .await
 }
 
+/// The source editor is mounted and showing no status marker, focused or not
+/// (`a11y_tree` opens its file through the app's own command, which claims no
+/// focus).
+pub(super) async fn editor_mounted() -> Result<bool, String> {
+    returned(
+        "Boolean(window.__bk?._view && window.__bk._view.dom?.isConnected && \
+         !document.querySelector('[data-source-focus-launch-region=\"text\"] .source-editor-status'))",
+    )
+    .await
+}
+
 /// Whether the editor's own text contains `needle` -- used only to wait for a
 /// typed edit to have arrived, never for the byte comparison.
 pub(super) async fn editor_contains(needle: &str) -> Result<bool, String> {
