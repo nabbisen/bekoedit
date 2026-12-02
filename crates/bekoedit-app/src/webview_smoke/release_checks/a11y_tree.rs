@@ -227,11 +227,11 @@ pub(super) async fn run(
         .ok_or_else(|| format!("{NAME}: the workspace has no parent"))?
         .to_path_buf();
 
-    // RFC-050 slice 1, round 2: the file rows expose no AT-SPI action (finding,
-    // slice 3), so the observer cannot open `note.md` through the tree. The app
-    // opens it, through the command the tree itself submits, before the observer
-    // is told to start; the observer then edits and saves it through
-    // accessibility actions alone.
+    // RFC-050 slice 1, round 2: each file row exposes one AT-SPI action with no
+    // name, and what it does is untried (slice 3's first task), so the observer
+    // does not open `note.md` through the tree. The app opens it, through the
+    // command the tree itself submits, before the observer is told to start; the
+    // observer then edits and saves it through accessibility actions alone.
     wait_until(
         NAME,
         "the workspace tree to show the seeded files",
@@ -273,9 +273,16 @@ pub(super) async fn run(
         "note.md to change on disk (the observer presses Save)",
         || {
             observer_abort(&root)?;
+            // Order matters: look at the observer's marker FIRST, then read the
+            // file. The observer writes the marker only after it has seen the
+            // save, so a marker that existed before the read means the save
+            // landed before the read too. Reading first would let a correct run
+            // see the old bytes with a marker written in the gap between the two
+            // looks, and fail it as "finished unchanged".
+            let observer_done = root.join(DONE_FILE).exists();
             let bytes = std::fs::read(file)
                 .map_err(|e| format!("{NAME}: cannot read {}: {e}", file.display()))?;
-            match judge_wait(&original, &bytes, root.join(DONE_FILE).exists()) {
+            match judge_wait(&original, &bytes, observer_done) {
                 Waiting::Changed => Ok(Some(bytes)),
                 Waiting::FinishedUnchanged(detail) => Err(format!("{NAME}: {detail}")),
                 Waiting::Pending => Ok(None),

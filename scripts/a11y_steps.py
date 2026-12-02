@@ -83,8 +83,9 @@ class Observer:
     def run(self):
         n = self.names
         # The app opened the first file before the observer was told to start
-        # (the file rows expose no action: finding, RFC-050 slice 3), so the
-        # controls that need no document are checked first, then the ones that do.
+        # (each file row exposes one action with no name, effect untried: RFC-050
+        # slice 3's first task), so the controls that need no document are checked
+        # first, then the ones that do.
         self.wait_until("the shell", LOAD_SECONDS, lambda t: T.shell_problems(t, n, self.files))
         self.done("the explorer, its file rows and the app menu are in the tree")
         self.wait_until("the notices area", STEP_SECONDS, T.notices_problems)

@@ -76,8 +76,19 @@ def main():
     inside = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "--inside", "/bin/true", "/nonexistent", "/nonexistent"], capture_output=True, text=True, env=env)
     check("and in the --inside mode, which would start a window and an accessibility bus",
           inside.returncode == 2 and "only in GitHub Actions" in inside.stderr and "launched" not in inside.stdout, (inside.returncode, inside.stderr, inside.stdout))
-    bad = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "/bin/true", "/nonexistent"], capture_output=True, text=True, env={**env, "GITHUB_ACTIONS": "true", "A11Y_SELF_TEST": "bogus"})
-    check("an unknown self-test is refused before anything starts", bad.returncode == 2 and "unknown A11Y_SELF_TEST" in bad.stderr, (bad.returncode, bad.stderr))
+    # If this refusal ever regressed, the next step would start xvfb-run and
+    # dbus-run-session on whoever runs this test. Stubs first on PATH make that
+    # impossible: each writes a marker and fails, and the case asserts no marker.
+    import tempfile
+    with tempfile.TemporaryDirectory() as stub_dir:
+        for tool in ("xvfb-run", "dbus-run-session", "pgrep"):
+            stub = pathlib.Path(stub_dir) / tool
+            stub.write_text(f'#!/bin/sh\ntouch "{stub_dir}/STARTED-{tool}"\nexit 1\n')
+            stub.chmod(0o755)
+        bad = subprocess.run(["bash", str(REPO / "scripts" / "a11y-tree-run.sh"), "/bin/true", "/nonexistent"], capture_output=True, text=True,
+                             env={**env, "GITHUB_ACTIONS": "true", "A11Y_SELF_TEST": "bogus", "PATH": f"{stub_dir}:{env['PATH']}"})
+        started = sorted(p.name for p in pathlib.Path(stub_dir).glob("STARTED-*"))
+    check("an unknown self-test is refused before anything starts, and nothing was started", bad.returncode == 2 and "unknown A11Y_SELF_TEST" in bad.stderr and not started, (bad.returncode, bad.stderr, started))
 
     observer = (REPO / "scripts" / "a11y-observer.py").read_text() + (REPO / "scripts" / "a11y_steps.py").read_text()
     code = "\n".join(line for line in observer.splitlines() if not line.lstrip().startswith("#"))

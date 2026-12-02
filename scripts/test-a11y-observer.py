@@ -166,6 +166,15 @@ def main():
     p = t.document_problems(nosave, NAMES, DOC)
     check("a Save control with no action is reported as that, and nothing else", len(p) == 1 and "Save control has an action" in p[0]["condition"], problems_text(p))
 
+    # The document check requires the editor too: tabs and Save without an editor
+    # holding the document fail, naming the editor (a missing editor must not get
+    # past this step and crash the next one).
+    noeditor = shell(editor_text=None)
+    p = t.document_problems(noeditor, NAMES, DOC)
+    check("a document check without the editor fails, naming the editor", len(p) == 1 and p[0]["step"] == "the editor holds the document", problems_text(p))
+    wrongdoc = shell(editor_text="# Another document\n")
+    check("an editor holding some other text is not the document", any(x["step"] == "the editor holds the document" for x in t.document_problems(wrongdoc, NAMES, DOC)))
+
     # --- the tabs: exactly one selected, the right one ---
     check("two selected tabs are reported", any("exactly one tab selected" in x["condition"] for x in t.document_problems(
         (lambda x: (x["children"][0]["children"][1]["children"][1]["states"].append("selected"), x)[1])(copy.deepcopy(tree)), NAMES, DOC)))
